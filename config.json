@@ -1,0 +1,9 @@
+{
+  "disk_path": "C:/",
+  "min_free_percent": 20,
+  "max_folder_mb": 500,
+  "max_file_mb": 200,
+  "folders": [
+    "C:/Users/udhay/Downloads"
+  ]
+}
