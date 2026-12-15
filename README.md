@@ -55,7 +55,7 @@ Edit `config.json` to change the settings:
   "min_free_percent": 20,
   "max_folder_mb": 500,
   "max_file_mb": 200,
-  "folders": ["C:/Users/yourname/Downloads"]
+  "folders": ["C:/Users/udhay/Downloads"]
 }
 ```
 
@@ -82,10 +82,20 @@ one line in `build_checks()`. The main loop never changes.
 
 ## Sample output
 
-![Sample output](Screenshot%202026-12-06%20122822.png)
+**Week 2: monitoring tool**
+
+![Week 2 output](week2.png)
+
+**Week 1: health report**
+
+![Week 1 output](week1.png)
 
 ## Concepts practised
-`os`, `shutil`, `datetime`, `os.walk`, functions, file handling, try/except
 
-## Sample output
-!(<main.png>)
+- `os`, `shutil`, `datetime`, `json` from the standard library
+- Folder walking with `os.walk`
+- Base classes, subclasses and method overriding
+- Reading settings from a JSON config file
+- Organising code into modules
+- Thresholds that turn raw numbers into a status
+- Saving and trimming a history file
