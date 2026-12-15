@@ -85,11 +85,7 @@ one line in `build_checks()`. The main loop never changes.
 ![Sample output](Screenshot%202026-12-06%20122822.png)
 
 ## Concepts practised
+`os`, `shutil`, `datetime`, `os.walk`, functions, file handling, try/except
 
-- `os`, `shutil`, `datetime`, `json` from the standard library
-- Folder walking with `os.walk`
-- Base classes, subclasses and method overriding
-- Reading settings from a JSON config file
-- Organising code into modules
-- Thresholds that turn raw numbers into a status
-- Saving and trimming a history file
+## Sample output
+!(<main.png>)
