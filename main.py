@@ -1,12 +1,15 @@
+import csv
 import json
 import os
 import sys
 from datetime import datetime
 
-from checks import DiskSpaceCheck, FolderSizeCheck, LargeFileCheck
+from checks import DiskSpaceCheck, FolderSizeCheck, LargeFileCheck, WebsiteCheck
 from config import load_config
 
-HISTORY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "history.json")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+HISTORY_FILE = os.path.join(BASE_DIR, "history.json")
+UPTIME_FILE = os.path.join(BASE_DIR, "uptime.csv")
 MAX_HISTORY = 50
 
 COLORS = {
@@ -32,6 +35,14 @@ def build_checks(config):
         file_check.name = f"Large File [{label}]"
         checks.append(file_check)
 
+    timeout = config.get("timeout_seconds", 5)
+    slow_ms = config.get("slow_ms", 1500)
+    for site in config.get("sites", []):
+        if isinstance(site, dict):  # optional: {"url": "...", "expected_text": "..."}
+            checks.append(WebsiteCheck(site["url"], timeout, slow_ms, site.get("expected_text")))
+        else:
+            checks.append(WebsiteCheck(site, timeout, slow_ms))
+
     return checks
 
 
@@ -39,6 +50,8 @@ def print_result(result):
     color = COLORS.get(result["status"], "")
     print(f"{color}[{result['status']:<4}]{RESET} {result['name']}: {result['detail']}")
 
+
+# ---------- history.json (last 50 runs) ----------
 
 def load_history():
     try:
@@ -52,7 +65,7 @@ def load_history():
 def save_history(results):
     history = load_history()
     history.append({"time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "results": results})
-    history = history[-MAX_HISTORY:]  # keep only the last 50 runs
+    history = history[-MAX_HISTORY:]
     with open(HISTORY_FILE, "w", encoding="utf-8") as f:
         json.dump(history, f, indent=2)
 
@@ -76,11 +89,65 @@ def print_summary():
         print(f"  {color}{name}: failed {count} time(s){RESET}")
 
 
+# ---------- uptime.csv ----------
+
+def save_uptime(results):
+    """Append one row per website result to uptime.csv."""
+    rows = [r for r in results if "url" in r]
+    if not rows:
+        return
+
+    new_file = not os.path.exists(UPTIME_FILE)
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    with open(UPTIME_FILE, "a", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        if new_file:
+            writer.writerow(["time", "url", "status_code", "response_ms", "status"])
+        for r in rows:
+            writer.writerow([
+                now,
+                r["url"],
+                r["status_code"] if r["status_code"] is not None else "",
+                r["response_ms"] if r["response_ms"] is not None else "",
+                r["status"],
+            ])
+
+
+def print_report():
+    """Uptime % and average response time per site, read from uptime.csv."""
+    if not os.path.exists(UPTIME_FILE):
+        print("No uptime.csv yet. Run the monitor first.")
+        return
+
+    stats = {}
+    with open(UPTIME_FILE, "r", newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            site = stats.setdefault(row["url"], {"total": 0, "up": 0, "times": []})
+            site["total"] += 1
+            if row["status"] != "FAIL":  # OK and WARN both mean the site responded properly
+                site["up"] += 1
+            if row["response_ms"]:
+                site["times"].append(float(row["response_ms"]))
+
+    print("\nUptime report\n")
+    print(f"{'Site':<48} {'Checks':>6} {'Uptime':>8} {'Avg ms':>8}")
+    print("-" * 73)
+    for url, s in stats.items():
+        uptime = s["up"] / s["total"] * 100
+        avg = f"{sum(s['times']) / len(s['times']):.0f}" if s["times"] else "-"
+        color = COLORS["OK"] if uptime == 100 else COLORS["FAIL"] if uptime < 50 else COLORS["WARN"]
+        print(f"{url:<48} {s['total']:>6} {color}{uptime:>7.1f}%{RESET} {avg:>8}")
+
+
 def main():
     os.system("")  # makes ANSI colours work in the Windows terminal
 
     if "--summary" in sys.argv:
         print_summary()
+        return
+    if "--report" in sys.argv:
+        print_report()
         return
 
     config = load_config()
@@ -95,6 +162,7 @@ def main():
         results.append(result)
 
     save_history(results)
+    save_uptime(results)
 
 
 if __name__ == "__main__":
